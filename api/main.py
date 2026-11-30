@@ -14,12 +14,14 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Security
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 
+from api.journalisation import configurer_journalisation, journaliser
 from api.schemas import DemandeClient, DemandeFeatures, Prediction
 from src.predict import (
     charger_clients,
+    charger_features_suivies,
     charger_modele,
+    extraire_features_suivies,
     predire,
-    predire_client,
     preparer_features,
     types_attendus,
     valider_features,
@@ -27,7 +29,7 @@ from src.predict import (
 
 load_dotenv()  # lit .env en local ; sur Cloud Run, les variables viennent de l'environnement
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+configurer_journalisation()
 logger = logging.getLogger("api")
 
 # Ressources chargées UNE SEULE FOIS au démarrage, réutilisées par toutes les requêtes
@@ -40,9 +42,13 @@ async def lifespan(app: FastAPI):
     etat["modele"] = charger_modele()
     etat["types"] = types_attendus(etat["modele"])
     etat["clients"] = charger_clients()
-    logger.info(
-        "Modèle chargé (%d features, %d clients) en %.1f s",
-        len(etat["types"]), len(etat["clients"]), time.perf_counter() - debut,
+    etat["features_suivies"] = charger_features_suivies(etat["types"])
+    journaliser(
+        logger, "demarrage", type="demarrage",
+        nb_features=len(etat["types"]),
+        nb_clients=len(etat["clients"]),
+        nb_features_suivies=len(etat["features_suivies"]),
+        duree_chargement_s=round(time.perf_counter() - debut, 2),
     )
     yield
     etat.clear()
@@ -55,9 +61,41 @@ app = FastAPI(
         "accordé ou refusé (LightGBM, seuil métier 0,08). Les routes de prédiction "
         "nécessitent une clé API (en-tête X-API-Key)."
     ),
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
 )
+
+
+# ---------- Journalisation de chaque requête (taux d'erreur, latence) ----------
+
+@app.middleware("http")
+async def journaliser_requetes(request: Request, call_next):
+    debut = time.perf_counter()
+    statut = 500  # valeur conservée si une exception remonte
+    try:
+        reponse = await call_next(request)
+        statut = reponse.status_code
+        return reponse
+    finally:
+        journaliser(
+            logger, "requete", type="requete",
+            route=request.url.path,
+            methode=request.method,
+            statut=statut,
+            latence_ms=round((time.perf_counter() - debut) * 1000, 2),
+        )
+
+
+def journaliser_prediction(route, X, resultat, duree_ms, sk_id_curr=None):
+    journaliser(
+        logger, "prediction", type="prediction",
+        route=route,
+        sk_id_curr=sk_id_curr,
+        probabilite_defaut=resultat["probabilite_defaut"],
+        decision=resultat["decision"],
+        temps_inference_ms=duree_ms,
+        features=extraire_features_suivies(X, etat["features_suivies"]),
+    )
 
 
 # ---------- Gestion des erreurs et sécurité ----------
@@ -126,12 +164,13 @@ def health():
 def predict_client(demande: DemandeClient):
     """Calcule le score d'un client à partir de son SK_ID_CURR (features déjà préparées)."""
     verifier_modele()
-    debut = time.perf_counter()
-    try:
-        resultat = predire_client(etat["modele"], etat["clients"], etat["types"], demande.sk_id_curr)
-    except KeyError:
+    if demande.sk_id_curr not in etat["clients"].index:
         raise HTTPException(status_code=404, detail=f"Client {demande.sk_id_curr} introuvable")
+    debut = time.perf_counter()
+    X = etat["clients"].loc[[demande.sk_id_curr], list(etat["types"])]
+    resultat = predire(etat["modele"], X)
     duree_ms = round((time.perf_counter() - debut) * 1000, 2)
+    journaliser_prediction("/predict/client", X, resultat, duree_ms, demande.sk_id_curr)
     return Prediction(sk_id_curr=demande.sk_id_curr, temps_inference_ms=duree_ms, **resultat)
 
 
@@ -155,4 +194,5 @@ def predict_features(demande: DemandeFeatures):
     X = preparer_features(demande.features, etat["types"])
     resultat = predire(etat["modele"], X)
     duree_ms = round((time.perf_counter() - debut) * 1000, 2)
+    journaliser_prediction("/predict", X, resultat, duree_ms)
     return Prediction(temps_inference_ms=duree_ms, **resultat)
