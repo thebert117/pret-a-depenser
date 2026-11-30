@@ -8,10 +8,12 @@ from pathlib import Path
 import mlflow.pyfunc
 import numpy as np
 import pandas as pd
+import json
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = ROOT / "model"
 DATA_PATH = ROOT / "data" / "sample" / "clients_sample.parquet"
+FEATURES_SUIVIES_PATH = ROOT / "src" / "features_suivies.json"
 
 # Champs obligatoires : toujours renseignés dans une demande de crédit
 OBLIGATOIRES = ["AMT_INCOME_TOTAL", "AMT_CREDIT", "AMT_ANNUITY", "DAYS_BIRTH"]
@@ -105,6 +107,16 @@ def predire_client(modele, clients, types, sk_id_curr):
     X = clients.loc[[sk_id_curr], list(types)]
     return predire(modele, X)
 
+def charger_features_suivies(types, chemin=FEATURES_SUIVIES_PATH):
+    """Features journalisées en production (les plus importantes + les obligatoires)."""
+    suivies = json.loads(Path(chemin).read_text(encoding="utf-8"))
+    return [col for col in suivies if col in types]
+
+
+def extraire_features_suivies(X, colonnes):
+    """Valeurs des features suivies au format JSON (NaN -> None, types numpy -> float)."""
+    ligne = X.iloc[0][colonnes]
+    return {col: None if pd.isna(valeur) else float(valeur) for col, valeur in ligne.items()}
 
 if __name__ == "__main__":  # pragma: no cover
     sk_id = int(sys.argv[1]) if len(sys.argv) > 1 else 100001

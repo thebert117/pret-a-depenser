@@ -43,3 +43,8 @@ def test_prediction_avec_seulement_les_champs_obligatoires(modele, types, featur
     minimal = {k: features_valides[k] for k in OBLIGATOIRES}
     resultat = predire(modele, preparer_features(minimal, types))
     assert 0 <= resultat["probabilite_defaut"] <= 1
+
+
+def test_client_inconnu_leve_keyerror(modele, clients, types):
+    with pytest.raises(KeyError):
+        predire_client(modele, clients, types, 999)

@@ -29,4 +29,4 @@ USER appuser
 EXPOSE 8080
 
 # Cloud Run fournit le port via la variable PORT
-CMD exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT}
+CMD exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT} --no-access-log

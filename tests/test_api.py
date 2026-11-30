@@ -119,7 +119,7 @@ def test_erreur_inattendue_500_sans_trace(client, headers, monkeypatch):
     def panne(*args, **kwargs):
         raise RuntimeError("panne simulée")
 
-    monkeypatch.setattr(api.main, "predire_client", panne)
+    monkeypatch.setattr(api.main, "predire", panne)
     client_sans_exception = TestClient(app, raise_server_exceptions=False)
     reponse = client_sans_exception.post("/predict/client", json={"sk_id_curr": 100001}, headers=headers)
     assert reponse.status_code == 500
