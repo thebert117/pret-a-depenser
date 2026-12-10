@@ -194,5 +194,5 @@ def predict_features(demande: DemandeFeatures):
     X = preparer_features(demande.features, etat["types"])
     resultat = predire(etat["modele"], X)
     duree_ms = round((time.perf_counter() - debut) * 1000, 2)
-    journaliser_prediction("/predict", X, resultat, duree_ms)
-    return Prediction(temps_inference_ms=duree_ms, **resultat)
+    journaliser_prediction("/predict", X, resultat, duree_ms, demande.sk_id_curr)
+    return Prediction(sk_id_curr=demande.sk_id_curr, temps_inference_ms=duree_ms, **resultat)

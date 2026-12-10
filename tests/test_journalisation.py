@@ -59,10 +59,11 @@ def test_prediction_client_journalisee(client, headers, caplog):
 def test_valeurs_manquantes_journalisees_en_null(client, headers, features_valides, caplog):
     minimal = {k: features_valides[k] for k in OBLIGATOIRES}
     with caplog.at_level(logging.INFO):
-        client.post("/predict", json={"features": minimal}, headers=headers)
+        client.post("/predict", json={"sk_id_curr": 100001, "features": minimal}, headers=headers)
     p = evenements(caplog, "prediction")[0]
     assert None in p["features"].values()
     json.dumps(p, allow_nan=False)
+    assert p["sk_id_curr"] == 100001
 
 
 def test_requete_en_erreur_journalisee(client, caplog):

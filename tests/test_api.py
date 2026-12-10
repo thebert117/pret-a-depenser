@@ -71,16 +71,16 @@ def test_corps_vide_422(client, headers):
 # ---------- /predict ----------
 
 def test_predict_features_ok(client, headers, features_valides):
-    reponse = client.post("/predict", json={"features": features_valides}, headers=headers)
+    reponse = client.post("/predict", json={"sk_id_curr": 100001, "features": features_valides}, headers=headers)
     assert reponse.status_code == 200
-    assert reponse.json()["sk_id_curr"] is None
+    assert reponse.json()["sk_id_curr"] == 100001
     assert 0 <= reponse.json()["probabilite_defaut"] <= 1
 
 
 @pytest.mark.parametrize("champ", OBLIGATOIRES)
 def test_champ_obligatoire_manquant_422(client, headers, features_valides, champ):
     del features_valides[champ]
-    reponse = client.post("/predict", json={"features": features_valides}, headers=headers)
+    reponse = client.post("/predict", json={"sk_id_curr": 100001, "features": features_valides}, headers=headers)
     assert reponse.status_code == 422
 
 
@@ -92,21 +92,26 @@ def test_champ_obligatoire_manquant_422(client, headers, features_valides, champ
 ])
 def test_valeur_hors_plage_422(client, headers, features_valides, champ, valeur):
     features_valides[champ] = valeur
-    reponse = client.post("/predict", json={"features": features_valides}, headers=headers)
+    reponse = client.post("/predict", json={"sk_id_curr": 100001, "features": features_valides}, headers=headers)
     assert reponse.status_code == 422
 
 
 def test_texte_au_lieu_dun_nombre_422(client, headers, features_valides):
     features_valides["EXT_SOURCE_2"] = "abc"
-    reponse = client.post("/predict", json={"features": features_valides}, headers=headers)
+    reponse = client.post("/predict", json={"sk_id_curr": 100001, "features": features_valides}, headers=headers)
     assert reponse.status_code == 422
 
 
 def test_feature_inconnue_422(client, headers, features_valides):
     features_valides["COLONNE_INVENTEE"] = 1
-    reponse = client.post("/predict", json={"features": features_valides}, headers=headers)
+    reponse = client.post("/predict", json={"sk_id_curr": 100001, "features": features_valides}, headers=headers)
     assert reponse.status_code == 422
 
+
+def test_identifiant_absent_sur_predict_422(client, headers, features_valides):
+    reponse = client.post("/predict", json={"features": features_valides}, headers=headers)
+    assert reponse.status_code == 422
+    
 
 # ---------- Robustesse ----------
 

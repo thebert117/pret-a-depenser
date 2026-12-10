@@ -11,6 +11,9 @@ class DemandeClient(BaseModel):
 
 
 class DemandeFeatures(BaseModel):
+    sk_id_curr: int = Field(
+        ..., gt=0, description="Identifiant de la demande (traçabilité du score)", examples=[100001]
+    )
     features: dict[str, Optional[StrictFloat]] = Field(
         ...,
         description=(
@@ -30,7 +33,7 @@ class DemandeFeatures(BaseModel):
 
 
 class Prediction(BaseModel):
-    sk_id_curr: Optional[int] = Field(None, description="Identifiant du client, si connu")
+    sk_id_curr: int = Field(..., description="Identifiant de la demande, repris de l'entrée")
     probabilite_defaut: float = Field(..., description="Probabilité de défaut (0 à 1)")
     decision: str = Field(..., description="« accordé » ou « refusé » (seuil métier 0,08)")
     temps_inference_ms: float = Field(..., description="Temps de calcul de la prédiction")
