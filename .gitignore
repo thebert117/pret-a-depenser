@@ -1,7 +1,9 @@
 # Données (jamais sur GitHub)
 data/raw/
 data/processed/
+data/production/
 *.csv
+!monitoring/rapports/*.csv
 
 # MLflow local
 mlruns/

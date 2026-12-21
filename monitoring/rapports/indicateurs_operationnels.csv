@@ -1,0 +1,5 @@
+periode,requetes,erreurs,taux_erreur_%,latence_p50_ms,latence_p95_ms,latence_max_ms,requetes_lentes,inference_p50_ms,score_moyen,taux_refus_%
+periode_1,2500,2,0.08,231.0,414.2,752.5,0,221.6,0.0751,29.3
+periode_2,2499,1,0.04,233.4,421.5,672.5,0,223.8,0.0743,30.4
+periode_3,2500,1,0.04,235.7,427.9,1329.9,1,225.9,0.0775,31.3
+periode_4,2502,1,0.04,231.1,409.3,687.0,0,221.6,0.0765,30.9
